@@ -179,6 +179,10 @@ class Game {
     this.fit = Math.min(w / WORLD.w, h / WORLD.h);
     this.offX = (w - WORLD.w * this.fit) / 2;
     this.offY = h - WORLD.h * this.fit;
+    // Edges for the controls; phones with a cutout in the display need a margin.
+    const safe = getComputedStyle($("safe"));
+    this.left = (parseFloat(safe.paddingLeft) - this.offX) / this.fit;
+    this.right = (w - parseFloat(safe.paddingRight) - this.offX) / this.fit;
     this.k = this.fit * ratio;
     this.ratio = ratio;
     const g = this.back.getContext("2d");
@@ -1700,8 +1704,7 @@ class Game {
 
   drawHud() {
     const g = this.g;
-    const left = -this.offX / this.fit;
-    const right = WORLD.w - left;
+    const { left, right } = this;
     this.useWorld();
     this.write(String(this.score), left + 30, 66, 62, "#fff8e7", "left");
 
@@ -1760,12 +1763,12 @@ class Game {
   bucketAt(x, y) {
     if (this.bucket < 1 || !this.dirtiest) return false;
 
-    return Math.hypot(x - WORLD.w - this.offX / this.fit + 70, y - 66) < (TOUCH ? 100 : 60) || Math.hypot(x - this.dirtiest.x - 118, y - CAR_Y - 34) < (TOUCH ? 58 : 36);
+    return Math.hypot(x - this.right + 70, y - 66) < (TOUCH ? 100 : 60) || Math.hypot(x - this.dirtiest.x - 118, y - CAR_Y - 34) < (TOUCH ? 58 : 36);
   }
 
   // Place of a weapon name: a row of small names, or a column of big buttons for fingers.
   weaponBox(i) {
-    const left = -this.offX / this.fit;
+    const left = this.left;
 
     if (TOUCH) return { x: left + 14, y: 820 - i * 70, w: 196, h: 62 };
 

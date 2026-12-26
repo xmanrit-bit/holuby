@@ -14,7 +14,7 @@ const TEXT = {
   copy: "Kopírovať odkaz",
   copied: "Skopírované",
   copyFailed: "Nedá sa skopírovať",
-  tipClose: "Hrať takto",
+  tipClose: "Hrať bez celej obrazovky",
   sling: "Prak",
   rifle: "Puška",
   sniper: "Lepšia puška",
