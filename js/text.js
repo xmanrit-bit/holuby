@@ -4,7 +4,7 @@
 const TEXT = {
   title: "Holuby nad parkoviskom",
   intro: "Autá stoja pod stromami a na konároch si to holuby práve chystajú. Zostreľ ich skôr, než to pustia. Za body dostaneš pušku, lepšiu pušku a nakoniec samopal.",
-  controls: "Myšou mieriš a strieľaš. Za body dostaneš novú zbraň automaticky. Zbrane prepínaš kolieskom myši alebo kliknutím na názov dole. Plným vedrom umyješ auto, stlač medzerník. Pozor, trafiť sa dá aj auto, strom a lampa!",
+  controls: "Myšou mieriš a strieľaš. Za body dostaneš novú zbraň automaticky. Zbrane prepínaš kolieskom myši alebo kliknutím na názov dole. Plným vedrom umyješ auto, stlač medzerník. Pozor, trafiť sa dá aj človek, auto, strom a lampa! Rozstrieľané auto vybuchne.",
   sling: "Prak",
   rifle: "Puška",
   sniper: "Lepšia puška",
@@ -13,6 +13,7 @@ const TEXT = {
   unlocked: "Nová zbraň: {0}",
   howToSwitch: "Zbrane prepneš kolieskom myši",
   hitCar: "Pozor na auto!",
+  hitPerson: "Nestrieľaj po ľuďoch!",
   hitLamp: "Rozbitá lampa!",
   branch: "Padá konár!",
   loading: "Načítavam…",
@@ -33,10 +34,13 @@ const TEXT = {
   washed: "Ako nové!",
   win: "Parkovisko zachránené!",
   lose: "Všetko je zasrané",
+  loseBoom: "Parkovisko si vyhodil do vzduchu",
   winText: "Zachránené autá: {0} zo 4. Trafené holuby: {1}.",
   loseText: "Holuby vyhrali. Trafené holuby: {1}.",
   newBest: "Nový rekord!",
-  angry: ["Moje auto!", "Včera umyté!", "Ja vás všetkých!", "Kto to zaplatí?!"]
+  angry: ["Moje auto!", "Včera umyté!", "Ja vás všetkých!", "Kto to zaplatí?!"],
+  ouch: ["Au! Môj zadok!", "Ste normálny?!", "Volám policajtov!", "Pomóóc!"],
+  scared: ["Pomóóc!", "Utekajte!", "Aaaa!", "Strieľajú!"]
 };
 
 document.getElementById("loading").textContent = TEXT.loading;

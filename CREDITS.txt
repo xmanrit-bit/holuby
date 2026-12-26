@@ -10,6 +10,10 @@ Lepšia puška: Precision Rifle Chassis, austincford, poly.pizza/m/XAhFlZjqoy, C
 Samopal: MPX, austincford, poly.pizza/m/p7sAqeuUWR, CC BY 3.0 (upravené materiály)
 Zvuky výstrelov: The Free Firearm Sound Library, opengameart.org, CC0 (upravené)
 Nábojnica, záver a praskanie dreva: DailySounds Real Foley SFX, opengameart.org, CC BY 4.0 (upravené)
+Ľudia a ich pohyb: Microsoft Rocketbox, github.com/microsoft/Microsoft-Rocketbox, Copyright (c) Microsoft Corporation, licencia MIT
+Výbuchy, oheň a dym: Unity Labs VFX flipbooks, CC0 (upravené)
+Zvuk výbuchu: Explosion, Mechanical Explosion, Chunky Explosion, opengameart.org, CC0 (upravené)
+Výkriky: Girly Scream, Female Scream 1, Female High Pitched Scream SFX, Male Grunt/Yelling Sounds, opengameart.org, CC0 (upravené)
 Písmo: Baloo 2, SIL Open Font License
 Holuby a ostatné predmety: vytvorené pre túto hru
 
@@ -17,3 +21,28 @@ Licencie:
 CC0: https://creativecommons.org/publicdomain/zero/1.0/
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+MIT: https://opensource.org/license/mit
+
+Microsoft Rocketbox:
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

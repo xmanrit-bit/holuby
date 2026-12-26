@@ -35,6 +35,17 @@ const perchY = (perch, k) => perch.y - 28 * (k.size - 1);
 // Branch places above each car.
 const PERCHES = CAR_X.flatMap((x, car) => [[-128, 330], [118, 290], [-92, 196], [132, 420]].map(([dx, y]) => ({ x: x + dx, y, car, bird: null })));
 
+// Later some pigeons sit right on the car roofs.
+CAR_X.forEach((x, car) => {
+  const dx = [-20, -10, -5, 10][car];
+  PERCHES.push({ x: x + dx, y: CAR_Y + CAR_TOPS[CARS[car]][180 + dx] - 48, car, roof: true, bird: null });
+});
+
+// People: which ones are women, and the two paths in front of the cars and behind them.
+const WOMEN = [true, false, true, false];
+const PATHS = [{ front: true, y: 866, size: 1.08 }, { front: false, y: 771, size: 0.97 }];
+const STEP = { walk: 108, run: 115 };
+
 const format = (text, ...values) => text.replace(/\{(\d)\}/g, (_, i) => values[i]);
 
 class Game {
@@ -47,6 +58,8 @@ class Game {
     this.props = art.props;
     this.carArt = art.cars;
     this.shadows = art.shadows;
+    this.wrecks = art.wrecks;
+    this.scraps = art.scraps;
     this.plate = art.plate;
     this.guns = art.guns;
     this.mouse = { x: 800, y: 400 };
@@ -92,7 +105,7 @@ class Game {
 
     for (const s of [...Object.values(this.props), ...Object.values(this.guns)].flat()) this.stamp(s, 800, 450);
 
-    for (const s of [...Object.values(this.carArt), ...Object.values(this.shadows)]) this.stamp(s, 800, 450);
+    for (const s of [...Object.values(this.carArt), ...Object.values(this.shadows), ...Object.values(this.wrecks), ...Object.values(this.scraps).flat()]) this.stamp(s, 800, 450);
 
     this.useWorld();
 
@@ -113,7 +126,7 @@ class Game {
 
     for (const p of PERCHES) p.bird = null;
 
-    Object.assign(this, { flock: [], drops: [], stones: [], bits: [], labels: [], stains: [], rings: [], slowTime: 0, boss: null, score: 0, weapon: 0, unlocked: 0, swap: 0, held: false, queued: false, flash: 0, tracer: null, branches: [], trees: CAR_X.map(() => 0), lamps: LAMPS.map(x => ({ x, broken: false })), hits: 0, streak: 0, bucket: 0, timer: 0, spawn: 0.1, cooldown: 0, pull: 0, shake: 0, ending: 0, bossWarned: false });
+    Object.assign(this, { flock: [], drops: [], stones: [], bits: [], labels: [], blood: [], marks: [], lens: [], rings: [], slowTime: 0, boss: null, score: 0, weapon: 0, unlocked: 0, swap: 0, held: false, queued: false, flash: 0, tracer: null, branches: [], people: [], nextPerson: 3, booms: [], trees: CAR_X.map(() => 0), lamps: LAMPS.map(x => ({ x, broken: false })), hits: 0, streak: 0, bucket: 0, timer: 0, spawn: 0.1, cooldown: 0, pull: 0, shake: 0, ending: 0, bossWarned: false });
   }
 
   resize() {
@@ -226,7 +239,7 @@ class Game {
       this.showBest();
     }
 
-    $("endTitle").textContent = won ? TEXT.win : TEXT.lose;
+    $("endTitle").textContent = won ? TEXT.win : this.cars.filter(c => c.wreck).length > 1 ? TEXT.loseBoom : TEXT.lose;
     $("endScore").textContent = this.score;
     $("endText").textContent = format(won ? TEXT.winText : TEXT.loseText, saved, this.hits) + (isBest ? " " + TEXT.newBest : "");
     this.sound.tune(won ? [523, 659, 784, 1046] : [392, 330, 262, 196]);
@@ -329,6 +342,14 @@ class Game {
 
     const target = aimed && this.flock.includes(aimed) && aimed.state !== "hit" ? aimed : this.birdAt(x, y);
 
+    const person = this.personAt(x, y, true);
+
+    // People in front cover everything behind them.
+    if (person) {
+      this.hitPerson(person);
+      return;
+    }
+
     if (target) {
       this.hitBird(target);
       return;
@@ -368,6 +389,13 @@ class Game {
       return;
     }
 
+    const person = this.personAt(x, y, false);
+
+    if (person) {
+      this.hitPerson(person);
+      return;
+    }
+
     const lamp = this.lamps.find(l => !l.broken && Math.abs(x - l.x) < 22 && Math.abs(y - 457) < 34);
 
     if (lamp) {
@@ -392,6 +420,63 @@ class Game {
     if (y > 690) this.sparks(x, y, 4);
 
     this.label(x, y - 20, TEXT.miss, "#ffffff", 26, 0.5);
+  }
+
+  // ---------- People ----------
+
+  personAt(x, y, front) {
+    return this.people.find(p => p.front === front && !p.panic && Math.abs(x - p.x) < 25 * p.size && y < p.y && y > p.y - 128 * p.size);
+  }
+
+  hitPerson(person) {
+    this.streak = 0;
+    this.fine(100, person.x, person.y - 175, TEXT.hitPerson);
+    this.shake = Math.max(this.shake, 8);
+    this.scare(person);
+    person.shout = pick(TEXT.ouch);
+    person.hop = 1;
+  }
+
+  // A scared person screams and runs away.
+  scare(person) {
+    if (person.panic) return;
+
+    person.panic = true;
+    person.shout = pick(TEXT.scared);
+    person.shoutTime = 1.6;
+    this.sound.play(person.woman ? "woman" : "man", 0.55, rand(0, 0.15));
+  }
+
+  updatePeople(dt) {
+    this.nextPerson -= dt;
+    const edge = this.offX / this.fit + 90;
+
+    if (this.nextPerson < 0) {
+      this.nextPerson = rand(2.5, 5.5);
+
+      if (this.people.length < 4 && !this.ending) {
+        const look = Math.floor(rand(0, 4));
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        this.people.push({ ...pick(PATHS), look, woman: WOMEN[look], dir, x: dir > 0 ? -edge : WORLD.w + edge, speed: rand(80, 105), phase: rand(0, 1), panic: false, hop: 0, shoutTime: 0 });
+      }
+    }
+
+    for (const p of this.people) {
+      const speed = p.panic ? 340 : p.speed;
+      p.x += p.dir * speed * dt;
+      p.phase = (p.phase + speed * dt / (p.panic ? STEP.run : STEP.walk) / p.size) % 1;
+      p.hop = Math.max(0, p.hop - dt * 2.4);
+      p.shoutTime -= dt;
+    }
+
+    this.people = this.people.filter(p => p.dir > 0 ? p.x < WORLD.w + edge + 10 : p.x > -edge - 10);
+  }
+
+  drawPerson(p) {
+    const frame = p.panic ? 12 + Math.floor(p.phase * 10) : Math.floor(p.phase * 12);
+    this.stamp(this.props.soot, p.x, p.y - 2, 0.75, 0.13);
+    // The pictures look to the left.
+    this.stampFrame(this.props.people[p.look], frame, p.x, p.y - Math.sin(p.hop * Math.PI) * 46, -p.dir * p.size, p.size);
   }
 
   hitTree(x, y, damage) {
@@ -457,8 +542,8 @@ class Game {
     if (text) this.label(x, y - 62, text, "#ffffff", 28, 0.9);
   }
 
-  sparks(x, y, count = 12) {
-    for (let i = 0; i < count; i++) this.bit(this.props.spark, x, y, rand(-380, 380), rand(-420, 60), rand(0.15, 0.4), rand(0.4, 1), 900);
+  sparks(x, y, count = 12, force = 1) {
+    for (let i = 0; i < count; i++) this.bit(this.props.spark, x, y, rand(-380, 380) * force, rand(-420, 60) * force, rand(0.15, 0.4) * force, rand(0.4, 1), 900);
   }
 
   drawHole(car, hole) {
@@ -474,7 +559,83 @@ class Game {
   hurtCar(car, harm) {
     car.harm += harm;
     car.bump = 1;
-    this.checkCar(car);
+
+    if (!car.lost && car.dirt + car.harm >= 100) this.explode(car);
+  }
+
+  // A car shot to pieces blows up and only a burnt wreck stays.
+  explode(car) {
+    const y = CAR_Y - 70;
+    car.lost = 0.001;
+    car.wreck = true;
+    car.rise = 0;
+    car.lift = -520;
+    car.turn = 0;
+    car.spin = rand(-0.5, 0.5);
+    car.shout = pick(TEXT.angry);
+    this.shake = 30;
+    this.slowTime = 0.14;
+    this.booms.push({ art: 0, x: car.x, y: y - 60, t: 0, size: 1.25 }, { art: 1, x: car.x - 90, y: y + 10, t: -0.12, size: 1 }, { art: 1, x: car.x + 100, y: y - 20, t: -0.22, size: 1.1 });
+    this.rings.push({ x: car.x, y, t: 0, size: 420, color: "255,214,150" });
+    this.bit(this.props.flash, car.x, y, 0, 0, 0.3, 7);
+    this.sound.play("boom", 1);
+    this.sound.play("glass", 0.5, 0.05);
+    this.sparks(car.x, y, 40, 2.2);
+    const pieces = this.scraps[car.type];
+
+    for (let i = 0; i < 20; i++) this.bit(pieces[i % 9], car.x + rand(-110, 110), y, rand(-620, 620), rand(-1000, -250), rand(1.2, 1.9), rand(0.6, 1.25), 1300, rand(-14, 14));
+
+    for (let i = 0; i < 24; i++) this.bit(this.props.shard, car.x + rand(-80, 80), y - 30, rand(-520, 520), rand(-760, -100), rand(0.7, 1.3), rand(0.6, 1.3), 1200, rand(-14, 14));
+
+    this.people.forEach(p => this.scare(p));
+    this.clearRoof(car, true);
+  }
+
+  // Pigeons leave the roof of a lost car; an explosion takes those nearby.
+  clearRoof(car, blast) {
+    for (const b of this.flock) {
+      if (b.state === "hit" || b.state === "leave") continue;
+
+      if (blast && Math.hypot(b.x - car.x, b.y - CAR_Y + 80) < 230) {
+        this.leavePerch(b);
+        b.state = "hit";
+        this.blowUp(b);
+      } else if (b.perch && b.perch.roof && CAR_X[b.perch.car] === car.x) {
+        this.leavePerch(b);
+        b.state = "leave";
+        b.vx = b.dir * 420;
+        b.vy = -330;
+      }
+    }
+  }
+
+  // Flying wreck, fire and smoke of damaged cars.
+  updateCar(c, dt) {
+    if (c.wreck && c.lift !== null) {
+      c.lift += 1500 * dt;
+      c.rise += c.lift * dt;
+      c.turn += c.spin * dt;
+
+      if (c.rise > 0) {
+        c.rise = 0;
+        c.turn = 0;
+        c.lift = null;
+        c.bump = 1;
+        this.shake = Math.max(this.shake, 14);
+        this.sound.play("metal", 0.9);
+        this.sound.thud();
+
+        for (let i = 0; i < 8; i++) this.bit(this.props.puff, c.x + rand(-150, 150), CAR_Y, rand(-90, 90), -20, 0.7, rand(0.8, 1.5));
+      }
+    }
+
+    const heat = c.wreck ? Math.max(0.15, 1 - c.lost / 9) : c.lost ? 0 : clamp((c.harm - 40) / 60, 0, 1);
+
+    if (Math.random() < heat * dt * 9) this.bit(this.props.smoke, c.x + (c.wreck ? rand(-90, 90) : 110), CAR_Y + (c.wreck ? -115 : -80), rand(-14, 26), rand(-80, -45), rand(1.2, 2.2), rand(0.5, 1.1) * (c.wreck ? 1.4 : 0.8), -30);
+  }
+
+  drawFire(x, y, size, shift) {
+    this.stampFrame(this.props.fire, Math.floor(this.time * 26 + shift) % 30, x, y, size, size);
   }
 
   // A car leaves when dirt and damage together are too much.
@@ -484,6 +645,7 @@ class Game {
     car.lost = 0.001;
     car.shout = TEXT.angry[this.cars.filter(c => c.lost).length - 1];
     this.shake = 14;
+    this.clearRoof(car, false);
     this.sound.alarm();
   }
 
@@ -513,6 +675,8 @@ class Game {
 
     if (b.hp > 0) {
       b.flinch = 0.25;
+      b.hurt = true;
+      this.bleed(b.x, b.y, 14, 330);
       this.sound.squawk(true);
       return;
     }
@@ -534,41 +698,47 @@ class Game {
     b.spin = rand(-11, 11);
     b.age = 0;
     b.fate = "fall";
+    b.ground = rand(822, 868);
 
-    if (roll < 0.42) {
+    if (roll < (gun ? 0.26 : 0.36)) {
       // All feathers fly off and the bare pigeon drops to the ground.
       b.fate = "bare";
-      b.ground = rand(822, 868);
-    } else if (roll < 0.62) {
+    } else if (roll < (gun ? 0.32 : 0.46)) {
       b.fate = "far";
       b.vy = -330;
       b.spin = rand(14, 20) * (Math.random() < 0.5 ? -1 : 1);
-    } else if (gun && roll < 0.72 && !this.flock.some(o => o.fate === "glass")) {
+    } else if (gun && roll < 0.42 && !this.flock.some(o => o.fate === "glass")) {
       b.fate = "glass";
       b.spin = rand(-9, 9);
       b.x0 = b.x;
       b.y0 = b.y;
       b.x1 = clamp(b.x, 330, 1270);
       b.y1 = rand(300, 400);
-    } else if (gun && roll < 0.9) {
+    } else if (roll < (gun ? 0.86 : 0.62)) {
       b.fate = "burst";
       b.dead = true;
     }
 
-    const count = (b.fate === "burst" ? 46 : b.fate === "bare" ? 34 : 20) * (gun ? 1 : 0.7);
+    const burst = b.fate === "burst";
+    this.bleed(b.x, b.y, (burst ? 62 : 30) * (gun ? 1 : 0.7), burst ? 620 : 430, burst ? 9 : 2);
+
+    if (burst && gun && Math.random() < 0.45) this.splashLens(b.x + rand(-160, 160), clamp(b.y + rand(-60, 160), 130, 620), rand(0.9, 1.7), 2.2);
+
+    const count = (b.fate === "burst" ? 30 : b.fate === "bare" ? 34 : 16) * (gun ? 1 : 0.7);
     this.feathers(b.x, b.y, count, b.kind);
 
     for (let i = 0; i < count; i++) {
       const a = rand(0, 6.28);
       const v = rand(60, 430);
-      this.bit(this.props.fluff, b.x, b.y, Math.cos(a) * v, Math.sin(a) * v, rand(0.35, 0.9), rand(0.4, 1.3), 60);
+      this.bit(i % 3 ? this.props.blood : this.props.fluff, b.x, b.y, Math.cos(a) * v, Math.sin(a) * v, rand(0.35, 0.9), rand(0.4, 1.3), 60);
     }
 
     this.bit(this.props.flash, b.x, b.y, 0, 0, 0.18, gun ? 2.6 : 1.7);
     this.rings.push({ x: b.x, y: b.y, t: 0, size: b.fate === "burst" ? 230 : 140 });
     this.shake = Math.max(this.shake, gun ? 9 : 6);
     this.slowTime = this.weapon === 3 ? 0.03 : 0.07;
-    this.sound.pop(b.fate === "burst" ? 1 : 0.6);
+    this.sound.pop(burst ? 1 : 0.6);
+    this.sound.splat();
     this.sound.squawk(b.kind === "fat");
   }
 
@@ -591,6 +761,8 @@ class Game {
           b.turn = rand(-0.35, 0.35);
           this.shake = 16;
           this.sound.splat();
+          this.splashLens(b.x, b.y, 4.2, 3);
+          this.splashLens(b.x + rand(-190, 190), b.y + rand(-110, 110), 1.7, 2.6);
         }
 
         b.y1 += Math.max(0, b.age - 0.55) * 1500 * dt;
@@ -630,6 +802,14 @@ class Game {
       return;
     }
 
+    // Leaves a trail of blood in the air.
+    b.drip = (b.drip || 0) - dt;
+
+    if (b.drip < 0) {
+      b.drip = 0.03;
+      this.bleed(b.x, b.y, 1, 70);
+    }
+
     b.vy += 1500 * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
@@ -641,11 +821,19 @@ class Game {
         b.vy = -330;
         b.vx *= 0.4;
         this.sound.thud();
-        this.bit(this.props.puff, b.x, b.ground, 0, -20, 0.5, 1.3);
+        this.bleed(b.x, b.ground - 20, 14, 260);
       } else {
         b.landed = 0.001;
         b.dir = b.x < 800 ? -1 : 1;
       }
+    }
+
+    if (b.fate === "fall" && b.vy > 0 && b.y > b.ground) {
+      // Bursts on the ground.
+      b.dead = true;
+      this.bleed(b.x, b.ground - 14, 34, 420, 6);
+      this.sound.splat();
+      return;
     }
 
     b.dead = b.y > 1050 || Math.abs(b.x - 800) > 1500;
@@ -655,7 +843,8 @@ class Game {
     const boss = this.boss;
     boss.hp -= WEAPONS[this.weapon].damage;
     boss.flinch = 0.12;
-    this.feathers(x, y, 7);
+    this.feathers(x, y, 5);
+    this.bleed(x, y, this.weapon === 3 ? 13 : 24, 400, this.weapon === 3 ? 0 : 1);
     this.bit(this.props.flash, x, y, 0, 0, 0.14, 1.6);
     this.reward(5 + WEAPONS[this.weapon].damage * 3, x, y, "");
     this.sound.squawk(true);
@@ -669,7 +858,13 @@ class Game {
     this.ending = 2.6;
     boss.vy = -500;
 
-    for (let i = 0; i < 4; i++) this.feathers(boss.x + rand(-90, 90), boss.y + rand(-70, 70), 18);
+    for (let i = 0; i < 4; i++) {
+      this.feathers(boss.x + rand(-90, 90), boss.y + rand(-70, 70), 14);
+      this.bleed(boss.x + rand(-90, 90), boss.y + rand(-70, 70), 60, 800, 7);
+      this.splashLens(rand(250, 1350), rand(140, 560), rand(1.4, 3), 2.8);
+    }
+
+    this.sound.splat();
 
     this.drops = [];
     this.sound.tune([262, 392, 523, 784]);
@@ -698,13 +893,14 @@ class Game {
   // ---------- Effects ----------
 
   bit(art, x, y, vx, vy, life, size, gravity = 0, spin = 0) {
-    if (this.bits.length < 520) this.bits.push({ art, x, y, vx, vy, life, max: life, size, gravity, spin, turn: rand(0, 6) * (spin ? 1 : 0) });
+    if (this.bits.length < 520) this.bits.push({ art, x, y, vx, vy, life, max: life, size, gravity, spin, frame: art.cols ? Math.floor(rand(0, art.cols * art.rows)) : 0, turn: rand(0, 6) * (spin ? 1 : 0) });
   }
 
   feathers(x, y, count, kind = "normal") {
-    const [gray, light, brown] = this.props.feathers;
+    const clean = this.props.feathers;
+    const red = this.props.redFeathers;
 
-    for (let i = 0; i < count; i++) this.bit(kind === "fast" ? brown : pick([gray, light]), x, y, rand(-330, 330), rand(-380, 120), rand(0.8, 1.9), rand(0.4, 0.95), 240, rand(-6, 6));
+    for (let i = 0; i < count; i++) this.bit((i % 2 ? red : clean)[kind === "fast" ? 2 : i % 4 < 2 ? 0 : 1], x, y, rand(-330, 330), rand(-380, 120), rand(0.8, 1.9), rand(0.4, 0.95), 240, rand(-6, 6));
   }
 
   spray(x, y, count, speed) {
@@ -713,6 +909,100 @@ class Game {
 
   label(x, y, text, color, size, life) {
     this.labels.push({ x: clamp(x, 120, 1480), y: Math.max(70, y), text, color, size, life, max: life });
+  }
+
+  // ---------- Blood ----------
+
+  // Splash which soon disappears; flat ones lie on the ground.
+  mark(art, x, y, size, flat = 0.38, life = rand(1.2, 2.2)) {
+    if (this.marks.length > 140) this.marks.shift();
+
+    this.marks.push({ art, x, y, size, flat, life, max: life, turn: rand(-0.3, 0.3) });
+  }
+
+  // Throws blood and pieces of meat around and stains the leaves behind.
+  bleed(x, y, count, speed, pieces = 0) {
+    const { blood, meat, gore, mist } = this.props;
+
+    for (let i = 0; i < count + pieces; i++) {
+      if (this.blood.length >= 320) break;
+
+      const a = rand(0, 6.28);
+      const v = speed * Math.sqrt(rand(0.02, 1));
+      const solid = i >= count;
+      this.blood.push({ art: solid ? pick(meat) : blood, solid, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.35, size: solid ? rand(0.8, 1.6) : rand(0.35, 1.15), turn: rand(0, 6), spin: rand(-14, 14), ground: rand(818, 884), trail: 0 });
+    }
+
+    if (count < 12) return;
+
+    for (let i = 0; i < 3; i++) this.bit(mist, x + rand(-24, 24), y + rand(-24, 24), rand(-50, 50), rand(-50, 30), rand(0.35, 0.7), rand(0.7, 1.4), 50);
+
+    for (let i = 0; i < count / 3; i++) {
+      const px = x + (rand(-1, 1) + rand(-1, 1)) * speed * 0.16;
+      const py = y + (rand(-1, 1) + rand(-1, 1)) * speed * 0.14;
+      const row = TREES[Math.floor((py - PLATE.y) / 10)];
+
+      if (row && row[Math.floor((px - PLATE.x) / 10)] === "1") this.mark(i % 4 ? blood : pick(gore), px, py, i % 4 ? rand(0.2, 0.7) : rand(0.12, 0.34), rand(0.6, 1));
+    }
+  }
+
+  updateBlood(dt) {
+    for (const p of this.blood) {
+      p.vy += 1250 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.turn += p.spin * dt;
+
+      if (p.solid) {
+        p.trail -= dt;
+
+        if (p.trail < 0) {
+          p.trail = 0.035;
+          this.bit(this.props.blood, p.x, p.y, 0, 0, 0.35, rand(0.3, 0.7), 500);
+        }
+      }
+
+      // Blood disappears as soon as it lands; nothing stays on cars or on the ground.
+      p.dead = p.vy > 0 && p.y > p.ground;
+    }
+
+    this.blood = this.blood.filter(p => !p.dead);
+
+    for (const m of this.marks) m.life -= dt;
+
+    this.marks = this.marks.filter(m => m.life > 0);
+
+    for (const s of this.lens) {
+      s.life -= dt;
+      s.runs.forEach(run => {
+        run.length += run.speed * dt * Math.min(1, s.life / s.max);
+      });
+    }
+
+    this.lens = this.lens.filter(s => s.life > 0);
+  }
+
+  // Blood on the screen slowly runs down and disappears.
+  splashLens(x, y, size, life) {
+    if (this.lens.length > 7) this.lens.shift();
+
+    const runs = Array.from({ length: Math.ceil(size * 1.6) }, () => ({ x: rand(-17, 17) * size, length: 0, speed: rand(25, 95), width: rand(3, 7) }));
+    this.lens.push({ art: pick(this.props.gore), x, y, size, turn: rand(0, 6.28), life, max: life, runs });
+  }
+
+  drawLens() {
+    const g = this.g;
+
+    for (const s of this.lens) {
+      g.globalAlpha = 0.88 * Math.min(1, s.life / s.max * 2.2);
+      this.useWorld();
+
+      for (const run of s.runs) line(g, [[s.x + run.x, s.y], [s.x + run.x, s.y + 10 * s.size + run.length]], "#5f0507", run.width);
+
+      this.stamp(s.art, s.x, s.y, s.size, s.size, s.turn);
+    }
+
+    g.globalAlpha = 1;
   }
 
   // ---------- Pigeons ----------
@@ -724,7 +1014,7 @@ class Game {
   }
 
   spawnBird(progress) {
-    const free = PERCHES.filter(p => !p.bird && !this.cars[p.car].lost);
+    const free = PERCHES.filter(p => !p.bird && (!p.roof || progress > 0.1) && !this.cars[p.car].lost);
 
     if (!free.length) return;
 
@@ -807,6 +1097,9 @@ class Game {
     if (b.hp <= 0) {
       b.vy += 900 * dt;
       b.y += b.vy * dt;
+
+      if (b.y < 1000) this.bleed(b.x + rand(-60, 60), b.y + rand(-50, 50), 3, 260);
+
       b.turn += dt * 3.5;
       return;
     }
@@ -849,10 +1142,7 @@ class Game {
 
       if (!d.dead && d.y > CAR_Y + 20) {
         d.dead = true;
-        this.stains.push({ art: pick(this.props.splats), x: d.x, y: CAR_Y + 22, size: 0.8 * d.size });
-
-        if (this.stains.length > 24) this.stains.shift();
-
+        this.mark(pick(this.props.splats), d.x, CAR_Y + 22, 0.8 * d.size, 0.42, 3);
         this.spray(d.x, CAR_Y + 14, 6, 180);
         this.sound.splat();
       }
@@ -892,6 +1182,7 @@ class Game {
     if (this.cooldown <= 0 && (this.queued || this.held && WEAPONS[this.weapon].auto)) this.shoot();
 
     this.updateBranches(dt);
+    this.updatePeople(dt);
     const progress = this.timer / LEVEL_SECONDS;
     this.spawn -= dt;
 
@@ -927,7 +1218,7 @@ class Game {
       this.ending -= dt;
 
       if (this.ending <= 0) this.finish(true);
-    } else if (this.cars.every(c => c.lost > 2.6)) {
+    } else if (this.cars.every(c => c.lost > (c.wreck ? 3.6 : 2.6))) {
       this.finish(false);
     }
   }
@@ -958,6 +1249,8 @@ class Game {
       c.shine = Math.max(0, c.shine - dt);
 
       if (c.lost) c.lost += dt;
+
+      this.updateCar(c, dt);
     }
 
     this.breeze -= dt;
@@ -976,9 +1269,15 @@ class Game {
       b.turn += b.spin * dt;
     }
 
+    this.updateBlood(dt);
+
     for (const ring of this.rings) ring.t += dt / 0.38;
 
     this.rings = this.rings.filter(ring => ring.t < 1);
+
+    for (const boom of this.booms) boom.t += dt / 1.15;
+
+    this.booms = this.booms.filter(boom => boom.t < 1);
 
     for (const l of this.labels) l.life -= dt;
 
@@ -993,6 +1292,16 @@ class Game {
     const s = Math.sin(turn) * k;
     g.setTransform(c * sx, s * sx, -s * sy, c * sy, this.viewX + x * k, this.viewY + y * k);
     g.drawImage(art.c || art, -art.ox, -art.oy, art.w, art.h);
+  }
+
+  // Draws one frame of a picture with many frames.
+  stampFrame(art, index, x, y, sx = 1, sy = 1) {
+    const g = this.g;
+    const k = this.k;
+    const w = art.c.width / art.cols;
+    const h = art.c.height / art.rows;
+    g.setTransform(k * sx, 0, 0, k * sy, this.viewX + x * k, this.viewY + y * k);
+    g.drawImage(art.c, index % art.cols * w, Math.floor(index / art.cols) * h, w, h, -art.ox, -art.oy, art.w, art.h);
   }
 
   write(text, x, y, size, color, align = "center") {
@@ -1018,9 +1327,18 @@ class Game {
     this.viewX = this.offX * this.ratio + rand(-1, 1) * this.shake * this.k;
     this.viewY = this.offY * this.ratio + rand(-1, 1) * this.shake * this.k;
 
-    for (const s of this.stains) this.stamp(s.art, s.x, s.y, s.size, s.size * 0.42);
+    for (const m of this.marks) {
+      g.globalAlpha = 0.9 * Math.min(1, m.life / m.max * 1.8);
+      this.stamp(m.art, m.x, m.y, m.size, m.size * m.flat, m.turn);
+    }
+
+    g.globalAlpha = 1;
+
+    for (const p of this.people) if (!p.front) this.drawPerson(p);
 
     this.cars.forEach(c => this.drawCar(c));
+
+    for (const p of this.people) if (p.front) this.drawPerson(p);
 
     for (const b of this.branches) {
       g.globalAlpha = b.down ? Math.min(1, b.life * 2) : 1;
@@ -1037,7 +1355,7 @@ class Game {
 
     for (const ring of this.rings) {
       const out = 1 - (1 - ring.t) ** 3;
-      g.strokeStyle = "rgba(255,248,226," + 0.75 * (1 - ring.t) + ")";
+      g.strokeStyle = "rgba(" + (ring.color || "214,40,36") + "," + 0.6 * (1 - ring.t) + ")";
       g.lineWidth = 8 * (1 - ring.t) + 1;
       g.beginPath();
       g.arc(ring.x, ring.y, ring.size * out, 0, 7);
@@ -1046,9 +1364,24 @@ class Game {
 
     for (const d of this.drops) this.stamp(this.props.poop, d.x, d.y, d.size, d.size * (0.9 + d.vy / 2600));
 
+    // Fast drops are stretched in the direction of flight.
+    for (const p of this.blood) {
+      if (p.solid) this.stamp(p.art, p.x, p.y, p.size, p.size, p.turn);
+      else this.stamp(p.art, p.x, p.y, p.size * (1 + Math.hypot(p.vx, p.vy) / 260), p.size, Math.atan2(p.vy, p.vx));
+    }
+
     for (const b of this.bits) {
       g.globalAlpha = Math.min(1, b.life / b.max * 2);
-      this.stamp(b.art, b.x, b.y, b.size, b.size, b.turn);
+
+      if (b.art.cols) this.stampFrame(b.art, b.frame, b.x, b.y, b.size * (2 - b.life / b.max), b.size * (2 - b.life / b.max));
+      else this.stamp(b.art, b.x, b.y, b.size, b.size, b.turn);
+    }
+
+    for (const boom of this.booms) {
+      if (boom.t < 0) continue;
+
+      g.globalAlpha = Math.min(1, (1 - boom.t) * 4);
+      this.stampFrame(this.props.booms[boom.art], Math.floor(boom.t * 25), boom.x, boom.y - boom.t * 70, boom.size, boom.size);
     }
 
     g.globalAlpha = 1;
@@ -1062,6 +1395,7 @@ class Game {
       if (this.weapon) this.drawGun();
       else this.drawSling();
 
+      this.drawLens();
 
       for (const b of this.flock) if (b.fate === "glass") this.drawBird(b);
 
@@ -1073,6 +1407,11 @@ class Game {
     const art = this.carArt[c.type];
     let x = c.x;
     let y = CAR_Y;
+
+    if (c.wreck) {
+      this.drawWreck(c);
+      return;
+    }
 
     if (c.lost) {
       // The owner appears, shouts and drives away.
@@ -1106,6 +1445,9 @@ class Game {
       return;
     }
 
+    // A badly damaged car already burns a little.
+    if (c.harm > 70) this.drawFire(x + 110, y - 58, 0.35 + (c.harm - 70) / 60, 0);
+
     if (c.shine > 0) this.stamp(this.props.flash, x + 90 - c.shine * 180, y - 90, c.shine, c.shine);
 
     if (this.mode === "play" || this.mode === "pause") {
@@ -1114,6 +1456,30 @@ class Game {
 
       // Damage which cannot be washed off is darker.
       if (c.harm) this.bar(x - 80, y + 36, 160, 12, Math.min(c.shown, c.harm) / 100, "#7d2a22", false);
+    }
+  }
+
+  drawWreck(c) {
+    const g = this.g;
+    const t = c.lost - 1.5;
+    this.stamp(this.props.soot, c.x, CAR_Y + 4, 2.3, 0.4);
+    this.stamp(this.shadows[c.type], c.x, CAR_Y);
+
+    // The owner looks at what is left.
+    if (t > 0 && t < 2) this.stamp(this.props.owner, c.x, CAR_Y - 40 - Math.min(1, t * 5, (2 - t) * 5) * 150 + Math.sin(t * 28) * 3, 1, 1, Math.sin(t * 20) * 0.06);
+
+    this.stamp(this.wrecks[c.type], c.x, CAR_Y + c.rise, 1, 1 - Math.sin(c.bump * Math.PI) * 0.06, c.turn);
+    const heat = Math.max(0, 1 - c.lost / 9);
+
+    if (c.lift === null && heat > 0.05) {
+      g.globalAlpha = Math.min(1, heat * 2);
+      [[-105, -40, 0.75], [-30, -62, 1.05], [48, -56, 0.95], [112, -36, 0.7]].forEach(([dx, dy, size], i) => this.drawFire(c.x + dx, CAR_Y + dy, size * (0.5 + heat * 0.6), i * 9));
+      g.globalAlpha = 1;
+    }
+
+    if (t > 0 && t < 2) {
+      this.useWorld();
+      this.write(c.shout, clamp(c.x, 180, 1420), CAR_Y - 300, 38, "#ff9d8a");
     }
   }
 
@@ -1148,7 +1514,7 @@ class Game {
 
   drawBird(b) {
     const s = b.k.size;
-    const art = this.birds[b.kind];
+    const art = this.birds[b.hurt && b.kind === "fat" ? "fatHurt" : b.kind];
 
     if (b.state === "hit") {
       const picture = b.fate === "bare" ? this.birds.bare[b.landed ? "sit" : "hit"] : art.hit;
@@ -1185,7 +1551,8 @@ class Game {
     const pose = b.hp <= 0 ? "hit" : "fly" + Math.floor(b.flap) % 6;
     const j = b.strain && b.hp > 0 ? 6 : 0;
     const size = BOSS.size * (1 + b.flinch * 0.5);
-    this.stamp(this.birds.boss[pose], b.x + rand(-j, j), b.y + rand(-j, j), size * b.dir, size, b.turn);
+    const set = b.hp < b.full * 0.4 ? "bossTorn" : b.hp < b.full * 0.85 ? "bossHurt" : "boss";
+    this.stamp(this.birds[set][pose], b.x + rand(-j, j), b.y + rand(-j, j), size * b.dir, size, b.turn);
   }
 
   drawGun() {
@@ -1262,6 +1629,8 @@ class Game {
     this.bar(right - 250, 54, 130, 14, this.bucket, "#5cc3ec");
 
     if (ready) this.write(TEXT.washReady, right - 25, 136, 28, "#bff3ff", "right");
+
+    for (const p of this.people) if (p.shoutTime > 0) this.write(p.shout, clamp(p.x, 180, 1420), p.y - 150 * p.size, 30, "#ffffff");
 
     for (const l of this.labels) {
       const t = 1 - l.life / l.max;
