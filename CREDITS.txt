@@ -1,0 +1,19 @@
+﻿Holuby nad parkoviskom - zdroje
+
+Stromy, lampy, textúry a fotografia ulice: Poly Haven (polyhaven.com), CC0
+Biele auto: BMW27, Mike Pan, blender.org/download/demo-files, CC0
+Žlté auto: Car Concept, Khronos glTF Sample Assets, CC BY 4.0 (upravená farba)
+Červené auto: Toyota AE86, IvOfficial, poly.pizza/m/ZEFWmOPSgh, CC BY 3.0 (upravená farba)
+Terénne auto: Range Rover, IvOfficial, poly.pizza/m/8zk4o6nALW, CC BY 3.0
+Puška: Bolt Action Rifle 7.62, Poly Haven, CC0
+Lepšia puška: Precision Rifle Chassis, austincford, poly.pizza/m/XAhFlZjqoy, CC BY 3.0 (upravené materiály)
+Samopal: MPX, austincford, poly.pizza/m/p7sAqeuUWR, CC BY 3.0 (upravené materiály)
+Zvuky výstrelov: The Free Firearm Sound Library, opengameart.org, CC0 (upravené)
+Nábojnica, záver a praskanie dreva: DailySounds Real Foley SFX, opengameart.org, CC BY 4.0 (upravené)
+Písmo: Baloo 2, SIL Open Font License
+Holuby a ostatné predmety: vytvorené pre túto hru
+
+Licencie:
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

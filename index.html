@@ -1,0 +1,37 @@
+﻿<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holuby nad parkoviskom</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="back"></canvas>
+<canvas id="view"></canvas>
+<p class="loading" id="loading"></p>
+<section class="screen screen-menu" id="menu">
+  <h1 class="title" data-text="title"></h1>
+  <p class="lead" data-text="intro"></p>
+  <button class="button" id="play" data-text="play"></button>
+  <p class="hint" data-text="controls"></p>
+  <p class="hint" id="best"></p>
+</section>
+<section class="screen is-hidden" id="pause">
+  <h2 class="heading" data-text="paused"></h2>
+  <button class="button" id="resume" data-text="resume"></button>
+</section>
+<section class="screen is-hidden" id="end">
+  <h2 class="heading" id="endTitle"></h2>
+  <p class="points" id="endScore"></p>
+  <p class="lead" id="endText"></p>
+  <button class="button" id="again" data-text="again"></button>
+</section>
+<script src="js/text.js"></script>
+<script src="js/tops.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
