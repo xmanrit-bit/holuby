@@ -157,7 +157,7 @@ class Game {
 
     for (const p of PERCHES) p.bird = null;
 
-    Object.assign(this, { flock: [], drops: [], stones: [], bits: [], labels: [], blood: [], marks: [], lens: [], rings: [], slowTime: 0, boss: null, score: 0, weapon: 0, unlocked: 0, swap: 0, held: false, queued: false, flash: 0, tracer: null, branches: [], people: [], nextPerson: 3, booms: [], trees: CAR_X.map(() => 0), lamps: LAMPS.map(x => ({ x, broken: false })), hits: 0, streak: 0, bucket: 0, timer: 0, spawn: 0.1, cooldown: 0, pull: 0, shake: 0, ending: 0, bossWarned: false });
+    Object.assign(this, { flock: [], drops: [], stones: [], bits: [], labels: [], blood: [], marks: [], lens: [], rings: [], slowTime: 0, boss: null, score: 0, weapon: 0, unlocked: 0, swap: 0, held: false, queued: false, flash: 0, tracer: null, branches: [], people: [], nextPerson: 3, booms: [], trees: CAR_X.map(() => 0), lamps: LAMPS.map(x => ({ x, broken: false })), hits: 0, streak: 0, bucket: 0, timer: 0, spawn: 0.1, cooldown: 0, pull: 0, shake: 0, ending: 0, over: 0, bossWarned: false });
   }
 
   resize() {
@@ -305,8 +305,12 @@ class Game {
     this.sound.tune([392, 523, 659]);
   }
 
-  finish(won) {
+  // Without a single car left it is a loss, even when the giant pigeon is dead.
+  finish() {
+    const bossDead = this.boss && this.boss.hp <= 0;
     const saved = this.cars.filter(c => !c.lost).length;
+    const wrecks = this.cars.filter(c => c.wreck).length;
+    const won = bossDead && saved > 0;
 
     if (won) this.score += saved * 100;
 
@@ -318,9 +322,9 @@ class Game {
       this.showBest();
     }
 
-    $("endTitle").textContent = won ? TEXT.win : this.cars.filter(c => c.wreck).length > 1 ? TEXT.loseBoom : TEXT.lose;
+    $("endTitle").textContent = won ? (saved === 4 ? TEXT.win : TEXT.winPart) : TEXT.gameOver;
     $("endScore").textContent = this.score;
-    $("endText").textContent = format(won ? TEXT.winText : TEXT.loseText, saved, this.hits) + (isBest ? " " + TEXT.newBest : "");
+    $("endText").textContent = format(won ? TEXT.winText : bossDead ? TEXT.loseLateText : wrecks > 1 ? TEXT.loseBoomText : TEXT.loseText, saved, this.hits) + (isBest ? " " + TEXT.newBest : "");
     this.sound.tune(won ? [523, 659, 784, 1046] : [392, 330, 262, 196]);
     this.show("end");
   }
@@ -353,6 +357,8 @@ class Game {
 
   shoot() {
     const weapon = WEAPONS[this.weapon];
+
+    if (this.over > 0) return;
 
     if (this.cooldown > 0) {
       // A click made slightly too early is fired as soon as possible.
@@ -1316,12 +1322,20 @@ class Game {
 
     this.updateDrops(dt);
 
-    if (this.ending > 0) {
+    if (this.over > 0) {
+      this.over -= dt;
+
+      if (this.over <= 0) this.finish();
+    } else if (this.cars.every(c => c.lost)) {
+      // The last car is gone: no more shooting, only a moment to see it.
+      this.over = 2.2;
+      this.held = false;
+      this.labels = [];
+      this.label(800, 440, TEXT.gameOver, "#ff5a48", 130, 2.4);
+    } else if (this.ending > 0) {
       this.ending -= dt;
 
-      if (this.ending <= 0) this.finish(true);
-    } else if (this.cars.every(c => c.lost > (c.wreck ? 3.6 : 2.6))) {
-      this.finish(false);
+      if (this.ending <= 0) this.finish();
     }
   }
 
