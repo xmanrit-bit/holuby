@@ -4,14 +4,14 @@
 :root { --sun: #ffb02e; --sun-deep: #e8651a; --night: rgba(18, 20, 26, 0.72); }
 
 * { box-sizing: border-box; }
-body { margin: 0; overflow: hidden; background: #1d2126; color: #fff; font: 800 22px/1.35 "Baloo 2", system-ui, sans-serif; user-select: none; }
+body { margin: 0; overflow: hidden; background: #1d2126; color: #fff; font: 800 22px/1.35 "Baloo 2", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; touch-action: none; overscroll-behavior: none; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 /* The system draws this cursor itself, so aiming has no delay. */
 body.is-playing #view { cursor: url("../img/aim.svg") 24 24, crosshair; }
 .loading { position: fixed; inset: 0; margin: auto; height: fit-content; text-align: center; font-size: 34px; }
 body.is-ready .loading, body:not(.is-ready) .screen { display: none; }
 .is-hidden { display: none !important; }
-.screen { position: fixed; inset: 0; margin: auto; width: min(640px, 94vw); height: fit-content; max-height: 96vh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 34px 40px 36px; overflow: auto; text-align: center; background: var(--night); border-radius: 26px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); }
+.screen { position: fixed; inset: 0; margin: auto; width: min(640px, 94vw); height: fit-content; max-height: 96vh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 34px 40px 36px; overflow: auto; touch-action: pan-y; text-align: center; background: var(--night); border-radius: 26px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); }
 .title { margin: 0; font-size: clamp(42px, 5.6vw, 84px); line-height: 0.95; color: #fff; text-wrap: balance; }
 .heading { margin: 0; font-size: clamp(38px, 5vw, 70px); line-height: 1; text-wrap: balance; }
 .lead { margin: 0; max-width: 28em; font-size: 23px; color: #e9e6df; text-wrap: balance; }
@@ -22,3 +22,24 @@ body.is-ready .loading, body:not(.is-ready) .screen { display: none; }
 .button:hover { filter: brightness(1.12); }
 .button:active { transform: translateY(2px); }
 .button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+/* Phones and tablets */
+.halt, .turn { display: none; }
+body.is-touch.is-playing .halt { position: fixed; right: 12px; bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--night); }
+.halt::before, .halt::after { content: ""; width: 6px; height: 18px; border-radius: 2px; background: #fff; }
+.turn { position: fixed; inset: 0; z-index: 2; width: 100%; padding: 24px; border: 0; background: #1d2126; color: #fff; font: inherit; font-size: 28px; }
+.turn-phone { width: 54px; height: 96px; border: 5px solid var(--sun); border-radius: 12px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+@media (orientation: portrait) {
+  body.is-touch.is-ready .turn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; }
+}
+
+@media (max-height: 520px) {
+  .screen { width: min(600px, 88vw); gap: 8px; padding: 14px 26px 16px; border-radius: 20px; }
+  .title, .heading { font-size: 34px; }
+  .lead { font-size: 15px; }
+  .hint { font-size: 13px; }
+  .points { font-size: 56px; }
+  .button { padding: 7px 46px; font-size: 24px; }
+}

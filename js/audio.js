@@ -8,6 +8,9 @@ class Sound {
       return;
     }
 
+    // The game stays playable where sound is not available.
+    if (!window.AudioContext) return;
+
     this.ctx = new AudioContext();
     this.out = this.ctx.createGain();
     this.out.gain.value = 0.55;

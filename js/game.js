@@ -7,7 +7,8 @@ const CAR_Y = 806;
 const FONT = '"Baloo 2", system-ui, sans-serif';
 const LEVEL_SECONDS = 70;
 const CAR_SCALE = 2;
-const MAX_PIXELS = 5200000;
+const MAX_BITS = TOUCH ? 260 : 520;
+const MAX_BLOOD = TOUCH ? 150 : 320;
 
 // Pigeon types: health, points, dirt per dropping, straining time and size.
 const KINDS = {
@@ -72,8 +73,10 @@ class Game {
     this.time = 0;
     this.last = performance.now();
     document.querySelectorAll("[data-text]").forEach(el => {
-      el.textContent = TEXT[el.dataset.text];
+      el.textContent = TEXT[TOUCH && el.dataset.touch || el.dataset.text];
     });
+    $("halt").ariaLabel = TEXT.paused;
+    document.body.classList.toggle("is-touch", TOUCH);
     this.showBest();
     this.carTop = CAR_TOPS;
     this.reset();
@@ -130,8 +133,12 @@ class Game {
   }
 
   resize() {
-    const w = innerWidth;
-    const h = innerHeight;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+
+    // A phone held upright shows a request to turn it.
+    if (TOUCH && h > w && this.mode === "play") this.show("pause");
+
     const sharp = Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)));
     // The still background is always sharp; only the moving layer may get simpler.
     const ratio = sharp * this.quality;
@@ -157,24 +164,43 @@ class Game {
 
   bindEvents() {
     addEventListener("resize", () => this.resize());
-    addEventListener("pointermove", e => this.point(e));
+    addEventListener("pointermove", e => {
+      // Only the finger that aims moves the gun.
+      if (!TOUCH || e.pointerId === this.finger) this.point(e);
+    });
     addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+
+      const before = { ...this.mouse };
       this.point(e);
 
       if (this.mode === "play" && e.button === 0) {
         const picked = this.weaponAt(this.mouse.x, this.mouse.y);
 
-        if (picked >= 0) {
-          this.choose(picked);
+        if (picked >= 0 || this.bucketAt(this.mouse.x, this.mouse.y)) {
+          if (picked >= 0) this.choose(picked);
+          else this.wash();
+
+          if (TOUCH) this.mouse = before;
+
           return;
         }
+
+        this.finger = e.pointerId;
 
         this.held = true;
         this.shoot();
       }
     });
-    addEventListener("pointerup", () => {
-      this.held = false;
+
+    for (const name of ["pointerup", "pointercancel"]) {
+      addEventListener(name, e => {
+        if (!TOUCH || e.pointerId === this.finger) this.held = false;
+      });
+    }
+
+    addEventListener("contextmenu", e => {
+      if (TOUCH) e.preventDefault();
     });
     addEventListener("wheel", e => {
       if (this.mode === "play") this.choose(clamp(this.weapon + Math.sign(e.deltaY), 0, this.unlocked));
@@ -196,12 +222,32 @@ class Game {
         else if (this.mode === "pause") this.show("play");
       }
     });
-    addEventListener("blur", () => {
+    // Turning on full screen may take the focus away on phones, so only leaving the page counts there.
+    (TOUCH ? document : window).addEventListener(TOUCH ? "visibilitychange" : "blur", () => {
       if (this.mode === "play") this.show("pause");
     });
     $("play").addEventListener("click", () => this.start());
     $("again").addEventListener("click", () => this.start());
-    $("resume").addEventListener("click", () => this.show("play"));
+    $("resume").addEventListener("click", () => {
+      this.sound.init();
+      this.fillScreen();
+      this.show("play");
+    });
+    $("halt").addEventListener("click", () => this.show("pause"));
+    $("turn").addEventListener("click", () => this.fillScreen());
+  }
+
+  // Phones that allow it switch to full screen and turn the picture themselves.
+  async fillScreen() {
+    if (!TOUCH) return;
+
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+
+      await screen.orientation.lock("landscape");
+    } catch {
+      // The game works without it too.
+    }
   }
 
   point(e) {
@@ -220,6 +266,7 @@ class Game {
 
   start() {
     this.sound.init();
+    this.fillScreen();
     this.reset();
     this.show("play");
     this.label(800, 470, TEXT.start, "#ffe45c", 76, 1.6);
@@ -268,7 +315,7 @@ class Game {
     this.unlocked++;
     this.choose(this.unlocked);
     this.label(800, 400, format(TEXT.unlocked, TEXT[next.id]), "#ffd34d", 60, 2.6);
-    this.label(800, 460, TEXT.howToSwitch, "#ffffff", 34, 2.6);
+    this.label(800, 460, TOUCH ? TEXT.howToSwitchTouch : TEXT.howToSwitch, "#ffffff", 34, 2.6);
     this.sound.tune([523, 659, 784]);
   }
 
@@ -283,6 +330,9 @@ class Game {
 
     this.queued = false;
     this.cooldown = weapon.gap;
+
+    if (TOUCH) this.assist();
+
     this.pull = 1;
     const { x, y } = this.mouse;
 
@@ -313,14 +363,25 @@ class Game {
     return { a, x: GUN_PIVOT.x + Math.sin(a) * length, y: GUN_PIVOT.y - Math.cos(a) * length };
   }
 
+  // A finger is less exact than a mouse, so a close miss is moved onto the pigeon.
+  assist() {
+    const { x, y } = this.mouse;
+
+    if (this.birdAt(x, y) || this.personAt(x, y, true)) return;
+
+    const bird = this.birdAt(x, y, 36);
+
+    if (bird && !this.personAt(bird.x, bird.y, true)) this.mouse = { x: bird.x, y: bird.y };
+  }
+
   // Nearest pigeon under the crosshair; wings and tail count too.
-  birdAt(x, y) {
+  birdAt(x, y, slack = 8) {
     let target = null;
     let near = 1;
 
     for (const b of this.flock) {
       const wide = b.state === "fly" || b.state === "leave" ? 1.15 : 1;
-      const d = Math.hypot((x - b.x) / (62 * b.k.size * wide + 8), (y - b.y) / (50 * b.k.size * wide + 8));
+      const d = Math.hypot((x - b.x) / (62 * b.k.size * wide + slack), (y - b.y) / (50 * b.k.size * wide + slack));
 
       if (b.state !== "hit" && d < near) {
         near = d;
@@ -355,7 +416,7 @@ class Game {
       return;
     }
 
-    const drop = this.drops.find(d => Math.hypot(x - d.x, y - d.y) < 44);
+    const drop = this.drops.find(d => Math.hypot(x - d.x, y - d.y) < (TOUCH ? 62 : 44));
 
     if (drop) {
       drop.dead = true;
@@ -870,11 +931,20 @@ class Game {
     this.sound.tune([262, 392, 523, 784]);
   }
 
-  // Cleans the dirtiest car.
-  wash() {
-    const dirty = this.cars.filter(c => !c.lost && c.dirt > 0).sort((a, b) => b.dirt - a.dirt)[0];
+  get dirtiest() {
+    return this.cars.filter(c => !c.lost && c.dirt > 0).sort((a, b) => b.dirt - a.dirt)[0];
+  }
 
-    if (this.bucket < 1 || !dirty) return;
+  // Cleans the dirtiest car, or says why it is not possible.
+  wash() {
+    const dirty = this.dirtiest;
+
+    if (this.bucket < 1 || !dirty) {
+      this.labels = this.labels.filter(l => !l.advice);
+      this.label(800, 520, this.bucket < 1 ? TEXT.washEmpty : TEXT.washClean, "#bff3ff", 38, 1.4);
+      this.labels.at(-1).advice = true;
+      return;
+    }
 
     this.bucket = 0;
     dirty.dirt = 0;
@@ -893,7 +963,7 @@ class Game {
   // ---------- Effects ----------
 
   bit(art, x, y, vx, vy, life, size, gravity = 0, spin = 0) {
-    if (this.bits.length < 520) this.bits.push({ art, x, y, vx, vy, life, max: life, size, gravity, spin, frame: art.cols ? Math.floor(rand(0, art.cols * art.rows)) : 0, turn: rand(0, 6) * (spin ? 1 : 0) });
+    if (this.bits.length < MAX_BITS) this.bits.push({ art, x, y, vx, vy, life, max: life, size, gravity, spin, frame: art.cols ? Math.floor(rand(0, art.cols * art.rows)) : 0, turn: rand(0, 6) * (spin ? 1 : 0) });
   }
 
   feathers(x, y, count, kind = "normal") {
@@ -925,7 +995,7 @@ class Game {
     const { blood, meat, gore, mist } = this.props;
 
     for (let i = 0; i < count + pieces; i++) {
-      if (this.blood.length >= 320) break;
+      if (this.blood.length >= MAX_BLOOD) break;
 
       const a = rand(0, 6.28);
       const v = speed * Math.sqrt(rand(0.02, 1));
@@ -1617,18 +1687,34 @@ class Game {
       this.stamp(this.birds.boss.sit, 600 + 400 * Math.min(1, this.timer / LEVEL_SECONDS), 40, 0.5, 0.5);
     }
 
-    this.drawWeapons(left);
+    this.drawWeapons();
 
     // Bucket fills with every hit.
-    const ready = this.bucket >= 1;
-    const pulse = ready ? 1 + Math.sin(this.time * 9) * 0.07 : 0.9;
-    g.globalAlpha = ready ? 1 : 0.75;
-    this.stamp(this.props.bucket, right - 60, 62, pulse, pulse);
+    const dirty = this.dirtiest;
+    const full = this.bucket >= 1;
+    const ready = full && dirty;
+    const pulse = (ready ? 1 + Math.sin(this.time * 9) * 0.07 : 0.9) * (TOUCH ? 1.35 : 1);
+    g.globalAlpha = full ? 1 : 0.75;
+    this.stamp(this.props.bucket, right - (TOUCH ? 80 : 60), TOUCH ? 80 : 62, pulse, pulse);
     g.globalAlpha = 1;
     this.useWorld();
-    this.bar(right - 250, 54, 130, 14, this.bucket, "#5cc3ec");
+    this.bar(right - (TOUCH ? 290 : 250), 54, 130, 14, this.bucket, "#5cc3ec");
 
-    if (ready) this.write(TEXT.washReady, right - 25, 136, 28, "#bff3ff", "right");
+    if (ready) {
+      this.write(TOUCH ? TEXT.washReadyTouch : TEXT.washReady, right - 25, TOUCH ? 182 : 136, 28, "#bff3ff", "right");
+      // A bucket also stands at the car which will be washed.
+      this.stamp(this.props.bucket, dirty.x + 118, CAR_Y + 34 - Math.abs(Math.sin(this.time * 4)) * 10, pulse * 0.72, pulse * 0.72);
+      this.useWorld();
+    }
+
+    // The finger covers the target, so automatic fire shows where it aims.
+    if (TOUCH && this.held && WEAPONS[this.weapon].auto) {
+      g.strokeStyle = "rgba(255,255,255,0.85)";
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(this.mouse.x, this.mouse.y, 78, 0, 7);
+      g.stroke();
+    }
 
     for (const p of this.people) if (p.shoutTime > 0) this.write(p.shout, clamp(p.x, 180, 1420), p.y - 150 * p.size, 30, "#ffffff");
 
@@ -1642,38 +1728,58 @@ class Game {
     g.globalAlpha = 1;
   }
 
+  // Full bucket works as a button, in the corner and at the car which needs it.
+  bucketAt(x, y) {
+    if (this.bucket < 1 || !this.dirtiest) return false;
+
+    return Math.hypot(x - WORLD.w - this.offX / this.fit + 70, y - 66) < (TOUCH ? 100 : 60) || Math.hypot(x - this.dirtiest.x - 118, y - CAR_Y - 34) < (TOUCH ? 58 : 36);
+  }
+
+  // Place of a weapon name: a row of small names, or a column of big buttons for fingers.
+  weaponBox(i) {
+    const left = -this.offX / this.fit;
+
+    if (TOUCH) return { x: left + 14, y: 820 - i * 70, w: 196, h: 62 };
+
+    return { x: left + 22 + i * 158, y: 864, w: 150, h: 28 };
+  }
+
   // Index of the weapon whose name is under the mouse, or -1.
   weaponAt(x, y) {
-    const from = x + this.offX / this.fit - 22;
-    const index = Math.floor(from / 158);
-    return y > 860 && y < 896 && index >= 0 && index < WEAPONS.length && from % 158 < 150 ? index : -1;
+    return WEAPONS.findIndex((_, i) => {
+      const box = this.weaponBox(i);
+      return i <= this.unlocked && x > box.x && x < box.x + box.w && y > box.y - 4 && y < box.y + box.h + 4;
+    });
   }
 
   // Weapon list with keys and points needed.
-  drawWeapons(left) {
+  drawWeapons() {
     const g = this.g;
     this.useWorld();
     g.textAlign = "center";
-    g.font = "800 19px " + FONT;
+    g.font = "800 " + (TOUCH ? 23 : 19) + "px " + FONT;
 
     WEAPONS.forEach((weapon, i) => {
-      const x = left + 22 + i * 158;
+      // Fingers need space, so only the next locked weapon is shown.
+      if (TOUCH && i > this.unlocked + 1) return;
+
+      const { x, y, w, h } = this.weaponBox(i);
       const open = i <= this.unlocked;
       const active = i === this.weapon;
       g.fillStyle = active ? "rgba(255,176,46,0.95)" : open ? "rgba(15,18,24,0.72)" : "rgba(15,18,24,0.42)";
       g.beginPath();
-      g.roundRect(x, 864, 150, 28, 9);
+      g.roundRect(x, y, w, h, h * 0.32);
       g.fill();
 
       if (!open && i === this.unlocked + 1) {
         g.fillStyle = "rgba(255,176,46,0.45)";
         g.beginPath();
-        g.roundRect(x, 864, Math.max(18, 150 * Math.min(1, this.score / weapon.need)), 28, 9);
+        g.roundRect(x, y, Math.max(h * 0.64, w * Math.min(1, this.score / weapon.need)), h, h * 0.32);
         g.fill();
       }
 
       g.fillStyle = active ? "#2a1303" : open ? "#fff" : "rgba(255,255,255,0.72)";
-      g.fillText(open ? (i + 1) + "  " + TEXT[weapon.id] : format(TEXT.locked, TEXT[weapon.id], weapon.need), x + 75, 884);
+      g.fillText(open ? (TOUCH ? "" : i + 1 + "  ") + TEXT[weapon.id] : format(TEXT.locked, TEXT[weapon.id], weapon.need), x + w / 2, y + h / 2 + (TOUCH ? 8 : 6));
     });
   }
 
@@ -1682,7 +1788,7 @@ class Game {
     this.frameTime += (dt - this.frameTime) * 0.06;
     this.slow = this.frameTime > 1 / 48 ? this.slow + dt : 0;
 
-    if (this.slow > 2.5 && this.quality > 0.75) {
+    if (this.slow > 2.5 && this.quality > (TOUCH ? 0.5 : 0.75)) {
       this.quality *= 0.86;
       this.slow = 0;
       this.frameTime = 1 / 60;

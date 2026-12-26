@@ -1,6 +1,10 @@
 ﻿"use strict";
 
 const INK = "#20180f";
+
+// Phones and tablets are recognised by the finger being the main way of control.
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+const MAX_PIXELS = TOUCH ? 1800000 : 5200000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -16,22 +20,42 @@ function picture(name, w, h, ox = w / 2, oy = h / 2) {
   art.ready = new Promise((resolve, reject) => {
     c.onload = resolve;
     c.onerror = () => reject(new Error("Missing picture: " + name));
-  }).then(() => c.decode());
+  }).then(() => c.decode()).then(() => {
+    if (TOUCH) shrink(art, name);
+  });
   c.src = "img/" + name + ".webp";
   return art;
+}
+
+// Unpacked copy of a picture in the given size.
+function unpack(art, width, height) {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
+  const g = c.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  g.drawImage(art.c, 0, 0, width, height);
+  art.c = c;
+}
+
+// Small screens get smaller pictures, which saves memory and time.
+function shrink(art, name) {
+  if (name === "plate") return;
+
+  const wide = Math.max(innerWidth, innerHeight);
+  const tall = Math.min(innerWidth, innerHeight);
+  const ratio = Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (wide * tall)));
+  const zoom = name.startsWith("boss") ? 3.1 : name.startsWith("boom") ? 1.1 : /^(rifle|sniper|smg|person|car|wreck)/.test(name) ? 1.15 : 1.7;
+  const need = Math.min(wide / 1600, tall / 900) * ratio * zoom * art.w * (art.cols || 1) / art.c.width;
+
+  if (need < 0.85) unpack(art, Math.round(art.c.width * need), Math.round(art.c.height * need));
 }
 
 // Picture with many frames of the same size.
 function frames(name, cols, rows, w, h, ox, oy) {
   const art = Object.assign(picture(name, w, h, ox, oy), { cols, rows });
   // Kept unpacked, so that the first use during the game does not stop it.
-  art.ready = art.ready.then(() => {
-    const c = document.createElement("canvas");
-    c.width = art.c.naturalWidth;
-    c.height = art.c.naturalHeight;
-    c.getContext("2d").drawImage(art.c, 0, 0);
-    art.c = c;
-  });
+  art.ready = art.ready.then(() => unpack(art, art.c.width, art.c.height));
   return art;
 }
 
@@ -47,7 +71,7 @@ function scrap(source) {
   }
 
   g.clip();
-  const k = source.naturalWidth / 360;
+  const k = source.width / 360;
   g.drawImage(source, rand(40, 250) * k, rand(100, 140) * k, art.w * k, art.h * k, -art.ox, -art.oy, art.w, art.h);
   g.fillStyle = "rgba(20,14,10,0.35)";
   g.fillRect(-art.ox, -art.oy, art.w, art.h);
@@ -230,8 +254,8 @@ function meat(bone) {
 // Copy of a pigeon or feather picture with blood only on its visible part.
 function bloodied(source, splats, spots) {
   const c = document.createElement("canvas");
-  c.width = source.c.naturalWidth;
-  c.height = source.c.naturalHeight;
+  c.width = source.c.width;
+  c.height = source.c.height;
   const g = c.getContext("2d");
   g.scale(c.width / source.w, c.height / source.h);
   g.drawImage(source.c, 0, 0, source.w, source.h);

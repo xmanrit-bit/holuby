@@ -2,7 +2,10 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d2126">
 <title>Holuby nad parkoviskom</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -14,7 +17,7 @@
   <h1 class="title" data-text="title"></h1>
   <p class="lead" data-text="intro"></p>
   <button class="button" id="play" data-text="play"></button>
-  <p class="hint" data-text="controls"></p>
+  <p class="hint" data-text="controls" data-touch="controlsTouch"></p>
   <p class="hint" id="best"></p>
 </section>
 <section class="screen is-hidden" id="pause">
@@ -27,6 +30,8 @@
   <p class="lead" id="endText"></p>
   <button class="button" id="again" data-text="again"></button>
 </section>
+<button class="halt" id="halt"></button>
+<button class="turn" id="turn"><span class="turn-phone"></span><span data-text="turn"></span></button>
 <script src="js/text.js"></script>
 <script src="js/tops.js"></script>
 <script src="js/samples.js"></script>
