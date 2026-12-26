@@ -1,0 +1,15 @@
+﻿{
+  "name": "Holuby nad parkoviskom",
+  "short_name": "Holuby",
+  "lang": "sk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1d2126",
+  "theme_color": "#1d2126",
+  "icons": [
+    { "src": "img/icon192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

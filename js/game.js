@@ -78,6 +78,7 @@ class Game {
     $("halt").ariaLabel = TEXT.paused;
     document.body.classList.toggle("is-touch", TOUCH);
     this.showBest();
+    this.showTip();
     this.carTop = CAR_TOPS;
     this.reset();
     this.poseForMenu();
@@ -89,6 +90,33 @@ class Game {
 
   showBest() {
     $("best").textContent = this.best ? format(TEXT.best, this.best) : "";
+  }
+
+  // Phones where the page cannot be full screen get advice how to open the game better.
+  showTip() {
+    const inside = /FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent);
+    const installed = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+    const wanted = inside || /iPhone|iPod/.test(navigator.userAgent) && !installed && !localStorage.getItem("pigeonTip");
+
+    if (!TOUCH || !wanted) return;
+
+    $("tipTitle").textContent = inside ? TEXT.insideTitle : TEXT.homeTitle;
+    $("tipText").textContent = inside ? TEXT.insideText : TEXT.homeText;
+    $("copy").classList.toggle("is-hidden", !inside);
+    $("tip").classList.remove("is-hidden");
+    $("tipClose").addEventListener("click", () => {
+      if (!inside) localStorage.setItem("pigeonTip", "1");
+
+      $("tip").classList.add("is-hidden");
+    });
+    $("copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(location.href.split(/[?#]/)[0]);
+        $("copy").textContent = TEXT.copied;
+      } catch {
+        $("copy").textContent = TEXT.copyFailed;
+      }
+    });
   }
 
   // A few pigeons sit around while the menu is open.

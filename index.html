@@ -7,6 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1d2126">
 <title>Holuby nad parkoviskom</title>
+<meta name="apple-mobile-web-app-title" content="Holuby">
+<link rel="apple-touch-icon" href="img/icon180.png">
+<link rel="icon" href="img/icon192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -29,6 +33,12 @@
   <p class="points" id="endScore"></p>
   <p class="lead" id="endText"></p>
   <button class="button" id="again" data-text="again"></button>
+</section>
+<section class="screen tip is-hidden" id="tip">
+  <h2 class="heading" id="tipTitle"></h2>
+  <p class="lead" id="tipText"></p>
+  <button class="button" id="copy" data-text="copy"></button>
+  <button class="button button-soft" id="tipClose" data-text="tipClose"></button>
 </section>
 <button class="halt" id="halt"></button>
 <button class="turn" id="turn"><span class="turn-phone"></span><span data-text="turn"></span></button>

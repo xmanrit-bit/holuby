@@ -31,6 +31,12 @@ body.is-touch.is-playing .halt { position: fixed; right: 12px; bottom: 12px; dis
 .turn-phone { width: 54px; height: 96px; border: 5px solid var(--sun); border-radius: 12px; animation: turn 2.4s ease-in-out infinite; }
 @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 
+/* The advice lies above everything, also on a phone held upright. */
+.tip { z-index: 3; background: #262a31; box-shadow: 0 0 0 100vmax #1d2126; }
+.tip .heading { font-size: 32px; }
+.tip .button { padding: 10px 30px; font-size: 22px; }
+.button-soft { background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: none; }
+
 @media (orientation: portrait) {
   body.is-touch.is-ready .turn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; }
 }
